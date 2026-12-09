@@ -2216,6 +2216,8 @@ def filter_blocks(session_id:str, idx:int, doc:EpubHtml, stanza_nlp:Pipeline, is
             text = range2words(text, lang)
             text = currency2words(text, lang, lang_iso1, is_num2words_compat)
             text = percent2words(text, lang)
+            if lang_iso1 == 'en':
+                text = english_decades2words(text)
             if stanza_nlp:
                 msg = legends['msg_converting_dates']
                 print(msg)
@@ -2844,6 +2846,32 @@ def currency2words(text:str, lang:str, lang_iso1:str, is_num2words_compat:bool)-
         return f' {words}' if m.start() > 0 and m.string[m.start() - 1].isalnum() else words
 
     return currency_re.sub(_repl, text)
+
+def english_decades2words(text:str, century:int=1900)->str:
+    """Normalize English decade references before numeric conversion."""
+    decades = {
+        10: "teens",
+        20: "twenties",
+        30: "thirties",
+        40: "forties",
+        50: "fifties",
+        60: "sixties",
+        70: "seventies",
+        80: "eighties",
+        90: "nineties",
+    }
+    pattern = re.compile(
+        r"(?<![\\w$£€.,])(?:['’‘])?((?:1[0-9]|20)?[1-9]0)['’]?[sS](?!\\w)"
+    )
+    def replace(match:re.Match)->str:
+        digits = match.group(1)
+        year = int(digits)
+        if len(digits) == 2:
+            year += century
+        prefix = num2words(year // 100, lang='en')
+        decade = decades[year % 100]
+        return f"{prefix} {decade}"
+    return pattern.sub(replace, text)
 
 def year2words(year_str:str, lang:str, lang_iso1:str, is_num2words_compat:bool)->str:
     try:
