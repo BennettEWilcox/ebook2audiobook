@@ -1,3 +1,4 @@
+import sys
 from lib.core import *
 from lib.conf_themes import themes, themes_dark_set, default_theme, theme_storage_key
 from PIL import ImageDraw
@@ -240,6 +241,9 @@ def build_interface(args:dict)->gr.Blocks:
                                             with gr_row_output_split_hours:
                                                 gr_output_split_hours_markdown = gr.Markdown(elem_id='gr_output_split_hours_markdown',elem_classes=['gr-markdown-output-split-hours'], value=legends['gr_output_split_hours_markdown'])
                                                 gr_output_split_hours = gr.Dropdown(label='', elem_id='gr_output_split_hours', choices=options_output_split_hours, type='value', value=default_output_split_hours, interactive=True, scale=1)
+                                with gr.Group(elem_id='gr_group_power_management', elem_classes=['gr-group'], visible=sys.platform == 'darwin'):
+                                    gr_prevent_sleep = gr.Checkbox(label=legends['gr_prevent_sleep'], elem_id='gr_prevent_sleep', value=True, interactive=True)
+                                    gr_keep_display_awake = gr.Checkbox(label=legends['gr_keep_display_awake'], elem_id='gr_keep_display_awake', value=False, interactive=True)
                                 with gr.Group(elem_id='gr_group_session', elem_classes=['gr-group']):
                                     gr_session_markdown = gr.Markdown(elem_id='gr_session_markdown', elem_classes=['gr-markdown'], value=legends['gr_session_markdown'])
                                     gr_session_switch_disable_state = gr.State(None)
@@ -1202,6 +1206,8 @@ def build_interface(args:dict)->gr.Blocks:
                             _update_gr_custom_model_list(session_id),
                             gr.update(value=session['output_format']),
                             gr.update(value=session['output_channel']),
+                            gr.update(value=bool(session.get('prevent_sleep', True))),
+                            gr.update(value=bool(session.get('keep_display_awake', False))),
                             gr.update(value=bool(session['output_split'])),
                             gr.update(value=session['output_split_hours']),
                             gr.update(visible=visible_row_split_hours),
@@ -1280,6 +1286,8 @@ def build_interface(args:dict)->gr.Blocks:
                             gr.update(value=legends['gr_output_markdown']),
                             gr.update(label=legends['gr_output_format_list']),
                             gr.update(label=legends['gr_output_channel_list'], choices=[(legends['gr_output_channel_mono'], 'mono'), (legends['gr_output_channel_stereo'], 'stereo')]),
+                            gr.update(label=legends['gr_prevent_sleep']),
+                            gr.update(label=legends['gr_keep_display_awake']),
                             gr.update(label=legends['gr_output_split']),
                             gr.update(value=legends['gr_output_split_hours_markdown']),
                             gr.update(value=legends['gr_session_markdown']),
@@ -4040,6 +4048,7 @@ def build_interface(args:dict)->gr.Blocks:
                 gr_translate_enabled, gr_translate
             ]
             outputs_disable_components = [
+                gr_prevent_sleep, gr_keep_display_awake,
                 gr_ebook_textarea, gr_ebook_mode, gr_blocks_preview, gr_interlude_enabled, gr_language, gr_voice_file, gr_voice_list,
                 gr_device, gr_tts_engine_list, gr_custom_model_file,
                 gr_custom_model_list, gr_output_format_list, gr_output_channel_list, gr_output_split, gr_output_split_hours,
@@ -4050,6 +4059,7 @@ def build_interface(args:dict)->gr.Blocks:
                 gr_audiobook_list, gr_audiobook_del_btn, gr_audiobook_player
             ]
             outputs_enable_components = [
+                gr_prevent_sleep, gr_keep_display_awake,
                 gr_ebook_textarea, gr_ebook_mode, gr_blocks_preview, gr_language, gr_voice_file, gr_voice_list,
                 gr_device, gr_tts_engine_list, gr_custom_model_file,
                 gr_custom_model_list, gr_output_format_list, gr_output_channel_list, gr_output_split, gr_output_split_hours,
@@ -4070,6 +4080,7 @@ def build_interface(args:dict)->gr.Blocks:
                 gr_tab_xtts_params, gr_tab_bark_params, gr_tab_zonos_params, gr_tab_gptsovits_params, gr_tab_orpheus_params, gr_tab_sparktts_params, gr_tab_chattts_params, gr_tab_csm_params, gr_ebook_src, gr_ebook_textarea, gr_ebook_mode, gr_blocks_preview, gr_interlude_enabled, gr_device, gr_language,
                 gr_translate_enabled, gr_translate, gr_voice_list, gr_tts_engine_list, gr_tts_rating,
                 gr_custom_model_list, gr_output_format_list, gr_output_channel_list,
+                gr_prevent_sleep, gr_keep_display_awake,
                 gr_output_split, gr_output_split_hours, gr_row_output_split_hours, gr_audiobook_list, gr_group_custom_model, gr_convert_btn,
                 gr_voice_player_hidden, gr_voice_play, gr_voice_del_btn, gr_row_voice_player, gr_custom_model_file, gr_custom_model_del_btn,
                 gr_abs_url, gr_abs_api_token, gr_abs_library, gr_abs_upload_btn, gr_abs_audiobook,
@@ -4079,7 +4090,8 @@ def build_interface(args:dict)->gr.Blocks:
                 gr_tab_main, gr_tab_xtts_params, gr_tab_bark_params, gr_tab_zonos_params, gr_tab_gptsovits_params, gr_tab_orpheus_params, gr_tab_sparktts_params, gr_tab_chattts_params, gr_tab_csm_params, gr_tab_abs_params, gr_import_markdown, gr_ebook_textarea,
                 gr_ebook_mode, gr_blocks_preview, gr_interlude_enabled, gr_language_markdown, gr_translate_enabled, gr_voice_markdown,
                 gr_voice_file, gr_voice_list, gr_device_markdown, gr_tts_rating, gr_models_markdown,
-                gr_custom_model_file, gr_output_markdown, gr_output_format_list, gr_output_channel_list, gr_output_split,
+                gr_custom_model_file, gr_output_markdown, gr_output_format_list, gr_output_channel_list,
+                gr_prevent_sleep, gr_keep_display_awake, gr_output_split,
                 gr_output_split_hours_markdown, gr_session_markdown, gr_progress_markdown, gr_audiobook_markdown, gr_audiobook_sentence,
                 gr_xtts_temperature, gr_xtts_length_penalty, gr_xtts_num_beams, gr_xtts_repetition_penalty, gr_xtts_top_k,
                 gr_xtts_top_p, gr_xtts_speed, gr_xtts_enable_text_splitting, gr_markdown_tab_bark_params, gr_bark_text_temp,
@@ -4240,6 +4252,7 @@ def build_interface(args:dict)->gr.Blocks:
                 gr_audiobook_player
             ]
             outputs_audiobook_edit_lock = [
+                gr_prevent_sleep, gr_keep_display_awake,
                 gr_ebook_src, gr_ebook_textarea, gr_ebook_mode, gr_blocks_preview, gr_interlude_enabled, gr_language, gr_translate_enabled, gr_translate,
                 gr_voice_file, gr_voice_play, gr_voice_list, gr_voice_del_btn, gr_device, gr_tts_engine_list,
                 gr_custom_model_file, gr_custom_model_list, gr_custom_model_del_btn,
@@ -4441,6 +4454,16 @@ def build_interface(args:dict)->gr.Blocks:
             gr_output_channel_list.change(
                 fn=_change_gr_output_channel_list,
                 inputs=[gr_session, gr_output_channel_list],
+                outputs=None
+            )
+            gr_prevent_sleep.input(
+                fn=lambda session_id, val: _change_param('prevent_sleep', session_id, bool(val)),
+                inputs=[gr_session, gr_prevent_sleep],
+                outputs=None
+            )
+            gr_keep_display_awake.input(
+                fn=lambda session_id, val: _change_param('keep_display_awake', session_id, bool(val)),
+                inputs=[gr_session, gr_keep_display_awake],
                 outputs=None
             )
             gr_output_split.select(

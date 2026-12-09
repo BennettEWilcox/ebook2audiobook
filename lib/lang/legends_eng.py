@@ -36,6 +36,8 @@ legends = {
     'gr_output_channel_mono': 'mono',
     'gr_output_channel_stereo': 'stereo',
     'gr_output_split': 'Split File',
+    'gr_prevent_sleep': 'Prevent system sleep during conversion',
+    'gr_keep_display_awake': 'Keep display awake during conversion (requires system sleep prevention)',
     'gr_output_split_hours_markdown': 'Hours<br/>/ Part',
     'gr_session_markdown': 'Session',
     'gr_progress_markdown': 'Status',

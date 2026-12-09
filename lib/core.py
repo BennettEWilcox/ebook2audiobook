@@ -42,6 +42,7 @@ from phonemizer import phonemize
 from pypinyin import pinyin, Style
 
 from lib.classes.subprocess_pipe import SubprocessPipe
+from lib.classes.power_management import prevent_sleep
 from lib.classes.bug_reporter import bug_reporter
 from lib.classes.vram_detector import VRAMDetector
 from lib.classes.voice_extractor import VoiceExtractor
@@ -296,6 +297,8 @@ class SessionContext:
             "output_format": default_output_format,
             "output_channel": default_output_channel,
             "output_split": default_output_split,
+            "prevent_sleep": True,
+            "keep_display_awake": False,
             "output_split_hours": default_output_split_hours,
             "abs_url": default_abs_url,
             "abs_api_token": default_abs_api_token,
@@ -5684,6 +5687,14 @@ def convert_ebook(args:dict)->tuple:
         return error, False
 
 def finalize_audiobook(session_id:str)->tuple:
+    session = context.get_session(session_id)
+    enabled = bool(session and session.get('prevent_sleep', True))
+    keep_display_awake = bool(session and session.get('keep_display_awake', False))
+    with prevent_sleep(enabled, keep_display_awake):
+        return _finalize_audiobook(session_id)
+
+
+def _finalize_audiobook(session_id:str)->tuple:
     progress_bar = getattr(sys.modules.get('lib.gradio'), 'progress_bar', None)
     try:
         session = context.get_session(session_id)

@@ -945,3 +945,22 @@ We accept any kind of hardware to test our development like:
 <a id="special-thanks"></a>
 ## Special Thanks
 To all financial and code contributors, each contribution and suggestion helps to improve the quality of E2A.
+
+### macOS power management
+
+On macOS, ebook2audiobook automatically uses the built-in
+`caffeinate` utility to prevent idle system sleep during audio
+synthesis and final audiobook export.
+
+- **Prevent system sleep during conversion:** enabled by default.
+- **Keep display awake during conversion:** disabled by default;
+  requires system sleep prevention to be enabled.
+- Both GUI preferences are retained with the saved session.
+- Headless conversions prevent idle system sleep by default.
+- Power assertions are released when conversion returns or raises
+  an exception. Caffeinate is also tied to the application process.
+
+This feature requires no additional dependencies and does not
+change power management on Windows or Linux. It does not prevent
+forced sleep, shutdown, or interruption caused by closing the
+application or browser session.
