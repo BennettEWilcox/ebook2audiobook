@@ -297,8 +297,12 @@ class SessionContext:
             "output_format": default_output_format,
             "output_channel": default_output_channel,
             "output_split": default_output_split,
+            "embed_chapters": True,
+            "embed_cover": True,
+            "embed_metadata": True,
+            "metadata_overrides": {},
+            "custom_cover": None,
             "prevent_sleep": True,
-            "keep_display_awake": False,
             "output_split_hours": default_output_split_hours,
             "abs_url": default_abs_url,
             "abs_api_token": default_abs_api_token,
@@ -4193,6 +4197,138 @@ def combine_audio_sentences(session_id:str, file:str, block_id:str, sentence_cou
         DependencyError(e)
         return False
 
+def save_custom_cover(session:dict, source:str)->str:
+    """Validate and save a custom cover in managed session storage."""
+    directory = Path(session['session_dir'])
+    directory.mkdir(parents=True, exist_ok=True)
+    destination = directory / 'custom-cover.jpg'
+    with Image.open(source) as image:
+        if image.format not in ('JPEG', 'PNG'):
+            raise ValueError('Cover art must be JPEG or PNG.')
+        image.load()
+        if image.mode != 'RGB':
+            image = image.convert('RGB')
+        buffer = io.BytesIO()
+        image.save(buffer, format='JPEG', quality=95)
+    temporary = directory / f'custom-cover-{uuid.uuid4().hex}.tmp'
+    try:
+        temporary.write_bytes(buffer.getvalue())
+        os.replace(temporary, destination)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+    return str(destination)
+
+
+def get_export_cover(session:dict)->str|None:
+    """Select custom artwork or fall back to the original ebook cover."""
+    if not session.get('embed_cover', True):
+        return None
+    if session.get('ebook_mode') != ebook_modes['DIRECTORY']:
+        custom = session.get('custom_cover')
+        if isinstance(custom, str) and os.path.isfile(custom):
+            return custom
+    original = session.get('cover')
+    if isinstance(original, str) and os.path.isfile(original):
+        return original
+    return None
+
+
+def save_export_settings(session:dict)->None:
+    """Preserve the export preferences associated with an audiobook."""
+    temporary = None
+    try:
+        directory = Path(session['process_dir'])
+        settings = {
+            'version': 1,
+            'embed_chapters': bool(session.get('embed_chapters', True)),
+            'embed_cover': bool(session.get('embed_cover', True)),
+            'embed_metadata': bool(session.get('embed_metadata', True)),
+            'metadata_overrides': {},
+            'custom_cover': None
+        }
+        if session.get('ebook_mode') != ebook_modes['DIRECTORY']:
+            settings['metadata_overrides'] = dict(session.get('metadata_overrides') or {})
+            custom = session.get('custom_cover')
+            if settings['embed_cover'] and isinstance(custom, str) and os.path.isfile(custom):
+                data = Path(custom).read_bytes()
+                digest = hashlib.sha256(data).hexdigest()
+                filename = f'export-cover-{digest}.jpg'
+                destination = directory / filename
+                temporary = directory / f'export-{uuid.uuid4().hex}.tmp'
+                temporary.write_bytes(data)
+                os.replace(temporary, destination)
+                settings['custom_cover'] = filename
+        temporary = directory / f'export-{uuid.uuid4().hex}.tmp'
+        temporary.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding='utf-8')
+        os.replace(temporary, directory / 'export-settings.json')
+        print('Audiobook export settings saved.')
+    except Exception as e:
+        print(f'Warning: could not save audiobook export settings: {e}')
+    finally:
+        if temporary is not None and temporary.exists():
+            temporary.unlink()
+
+
+def load_export_settings(session:dict)->dict:
+    """Load saved audiobook preferences without using unrelated dashboard settings."""
+    defaults = {
+        'embed_chapters': True,
+        'embed_cover': True,
+        'embed_metadata': True,
+        'metadata_overrides': {},
+        'custom_cover': None
+    }
+    directory = Path(session['process_dir'])
+    path = directory / 'export-settings.json'
+    if not path.is_file():
+        return defaults
+    try:
+        saved = json.loads(path.read_text(encoding='utf-8'))
+        if saved.get('version') != 1:
+            raise ValueError('Unsupported export settings version')
+        for key in ('embed_chapters', 'embed_cover', 'embed_metadata'):
+            if not isinstance(saved.get(key), bool):
+                raise ValueError(f'Invalid export preference: {key}')
+            defaults[key] = saved[key]
+        overrides = saved.get('metadata_overrides', {})
+        if not isinstance(overrides, dict):
+            raise ValueError('Invalid metadata overrides')
+        defaults['metadata_overrides'] = overrides
+        cover = saved.get('custom_cover')
+        if cover is not None:
+            if not isinstance(cover, str) or not re.fullmatch(r'export-cover-[0-9a-f]{64}[.]jpg', cover):
+                raise ValueError('Invalid saved cover filename')
+            candidate = directory / cover
+            if not candidate.is_file():
+                raise FileNotFoundError('Saved custom cover is missing')
+            defaults['custom_cover'] = str(candidate)
+        return defaults
+    except Exception as e:
+        raise ValueError(f'Could not restore audiobook export settings: {e}') from e
+
+
+def get_export_metadata(session:dict)->dict:
+    """Return ebook metadata with optional manual export overrides."""
+    metadata = dict(session.get('metadata') or {})
+    metadata.pop('contributor', None)
+    if session.get('ebook_mode') != ebook_modes['DIRECTORY']:
+        overrides = dict(session.get('metadata_overrides') or {})
+        for key in ('title', 'creator', 'contributor', 'date', 'publisher', 'subject', 'series', 'series_index', 'rights', 'description'):
+            value = overrides.get(key)
+            if isinstance(value, str) and value.strip():
+                metadata[key] = value.strip()
+    return metadata
+
+
+def escape_ffmetadata(value:Any)->str:
+    """Escape values according to FFmpeg metadata syntax."""
+    value = str(value).replace('\r\n', '\n').replace('\r', '\n')
+    for char in ('\\', '=', ';', '#', '\n'):
+        value = value.replace(char, '\\' + char)
+    return value
+
+
 def combine_audio_chapters(session_id:str)->list[str]|None:
     progress_bar = getattr(sys.modules.get('lib.gradio'), 'progress_bar', None)
     
@@ -4209,34 +4345,41 @@ def combine_audio_chapters(session_id:str)->list[str]|None:
             def tag(key):
                 return key.upper() if is_vorbis else key
             ffmpeg_metadata = ';FFMETADATA1\n'
-            if session['metadata'].get('title'):
-                ffmpeg_metadata += f"{tag('title')}={session['metadata']['title']}\n"
-            if session['metadata'].get('creator'):
-                ffmpeg_metadata += f"{tag('artist')}={session['metadata']['creator']}\n"
-            if session['metadata'].get('language'):
-                ffmpeg_metadata += f"{tag('language')}={session['metadata']['language']}\n"
-            if session['metadata'].get('description'):
-                ffmpeg_metadata += f"{tag('description')}={session['metadata']['description']}\n"
-            if session['metadata'].get('publisher') and (is_mp4_like or is_mp3):
-                ffmpeg_metadata += f"{tag('publisher')}={session['metadata']['publisher']}\n"
-            # "date" for every format: it becomes TDRC in mp3 (a "year" key ends up in TXXX:year) and the date tag
-            # Audiobookshelf and most players read in mp4/m4b. No year in the book: no tag, rather than the current one
-            year = get_publication_year(session['metadata'].get('date'))
-            if year:
-                ffmpeg_metadata += f"{tag('date')}={year}\n"
-            if session['metadata'].get('identifiers') and isinstance(session['metadata']['identifiers'], dict):
-                if is_mp3 or is_mp4_like:
-                    isbn = session['metadata']['identifiers'].get('isbn')
-                    if isbn:
-                        ffmpeg_metadata += f"{tag('isbn')}={isbn}\n"
-                    asin = session['metadata']['identifiers'].get('mobi-asin')
-                    if asin:
-                        ffmpeg_metadata += f"{tag('asin')}={asin}\n"
-            # series / series-part: the tag names Audiobookshelf and most audiobook players read
-            if session['metadata'].get('series'):
-                ffmpeg_metadata += f"{tag('series')}={session['metadata']['series']}\n"
-                if session['metadata'].get('series_index'):
-                    ffmpeg_metadata += f"{tag('series-part')}={session['metadata']['series_index']}\n"
+            metadata = get_export_metadata(session)
+            if session.get('embed_metadata', True):
+                if metadata.get('contributor'):
+                    ffmpeg_metadata += f"{tag('narrator')}={escape_ffmetadata(metadata['contributor'])}\n"
+                ffmpeg_metadata += f"{tag('genre')}={escape_ffmetadata(metadata.get('subject') or 'Audiobook')}\n"
+                if metadata.get('rights'):
+                    ffmpeg_metadata += f"{tag('copyright')}={escape_ffmetadata(metadata['rights'])}\n"
+                if metadata.get('title'):
+                    ffmpeg_metadata += f"{tag('title')}={escape_ffmetadata(metadata['title'])}\n"
+                if metadata.get('creator'):
+                    ffmpeg_metadata += f"{tag('artist')}={escape_ffmetadata(metadata['creator'])}\n"
+                if metadata.get('language'):
+                    ffmpeg_metadata += f"{tag('language')}={escape_ffmetadata(metadata['language'])}\n"
+                if metadata.get('description'):
+                    ffmpeg_metadata += f"{tag('description')}={escape_ffmetadata(metadata['description'])}\n"
+                if metadata.get('publisher') and (is_mp4_like or is_mp3):
+                    ffmpeg_metadata += f"{tag('publisher')}={escape_ffmetadata(metadata['publisher'])}\n"
+                # "date" for every format: it becomes TDRC in mp3 (a "year" key ends up in TXXX:year) and the date tag
+                # Audiobookshelf and most players read in mp4/m4b. No year in the book: no tag, rather than the current one
+                year = get_publication_year(metadata.get('date'))
+                if year:
+                    ffmpeg_metadata += f"{tag('date')}={year}\n"
+                if metadata.get('identifiers') and isinstance(metadata['identifiers'], dict):
+                    if is_mp3 or is_mp4_like:
+                        isbn = metadata['identifiers'].get('isbn')
+                        if isbn:
+                            ffmpeg_metadata += f"{tag('isbn')}={escape_ffmetadata(isbn)}\n"
+                        asin = metadata['identifiers'].get('mobi-asin')
+                        if asin:
+                            ffmpeg_metadata += f"{tag('asin')}={escape_ffmetadata(asin)}\n"
+                # series / series-part: the tag names Audiobookshelf and most audiobook players read
+                if metadata.get('series'):
+                    ffmpeg_metadata += f"{tag('series')}={escape_ffmetadata(metadata['series'])}\n"
+                    if metadata.get('series_index'):
+                        ffmpeg_metadata += f"{tag('series-part')}={escape_ffmetadata(metadata['series_index'])}\n"
             if interlude_durations is None:
                 interlude_durations = {}
             if chapter_global_indices is None:
@@ -4261,9 +4404,10 @@ def combine_audio_chapters(session_id:str)->list[str]|None:
                 adjusted_start = start_time + cumulative_offset
                 adjusted_end = adjusted_start + duration_ms
                 clean_title = re.sub(r'(^#)|[=\\]|(-$)', lambda m: '\\' + (m.group(1) or m.group(0)), sanitize_meta_chapter_title(chapter_title))
-                ffmpeg_metadata += '[CHAPTER]\nTIMEBASE=1/1000\n'
-                ffmpeg_metadata += f'START={int(adjusted_start)}\nEND={int(adjusted_end)}\n'
-                ffmpeg_metadata += f"{tag('title')}={clean_title}\n"
+                if session.get('embed_chapters', True):
+                    ffmpeg_metadata += '[CHAPTER]\nTIMEBASE=1/1000\n'
+                    ffmpeg_metadata += f'START={int(adjusted_start)}\nEND={int(adjusted_end)}\n'
+                    ffmpeg_metadata += f"{tag('title')}={clean_title}\n"
                 start_time += duration_ms
                 if global_idx in interlude_durations:
                     cumulative_offset += int(interlude_durations[global_idx] * 1000)
@@ -4331,7 +4475,8 @@ def combine_audio_chapters(session_id:str)->list[str]|None:
                     target_codec = 'opus'
                     target_rate = '48000'
                     cmd += ['-c:a', 'libopus', '-compression_level', '0', '-b:a', '192k', '-ar', target_rate]
-                cmd += ['-map_metadata', '1']
+                cmd += ['-map_metadata:g', '1:g' if session.get('embed_metadata', True) else '-1']
+                cmd += ['-map_chapters', '1' if session.get('embed_chapters', True) else '-1']
             if session['output_channel'] == 'stereo':
                 cmd += ['-ac', '2']
             else:
@@ -4340,7 +4485,10 @@ def combine_audio_chapters(session_id:str)->list[str]|None:
                 cmd = [
                     shutil.which('ffmpeg'), '-hide_banner', '-nostats', '-hwaccel', 'auto', '-thread_queue_size', '1024', '-i', combined_audio,
                     '-threads', '0', '-f', 'ffmetadata', '-i', metadata_file,
-                    '-map', '0:a', '-map_metadata', '1', '-c', 'copy',
+                    '-map', '0:a',
+                    '-map_metadata:g', '1:g' if session.get('embed_metadata', True) else '-1',
+                    '-map_chapters', '1' if session.get('embed_chapters', True) else '-1',
+                    '-c', 'copy',
                     '-progress', 'pipe:2',
                     '-y', final_file
                 ]
@@ -4365,8 +4513,8 @@ def combine_audio_chapters(session_id:str)->list[str]|None:
                 return False
             # a path only: a session kept from before get_cover() returned None holds True for no cover, which open()
             # took for file descriptor 1
-            if isinstance(session['cover'], str) and os.path.exists(session['cover']):
-                cover_path = session['cover']
+            cover_path = get_export_cover(session)
+            if cover_path is not None:
                 msg = legends['msg_adding_cover'].format(path=cover_path)
                 print(msg)
                 if session['output_format'] == 'webm':
@@ -4854,6 +5002,8 @@ def combine_audio_chapters(session_id:str)->list[str]|None:
                     entries.sort(key=lambda e: e[0][0])
                     with open(final_vtt, 'w', encoding='utf-8') as f:
                         f.write('WEBVTT\n\n' + '\n\n'.join(c for _, c in entries) + '\n')
+        if exported_files:
+            save_export_settings(session)
         return exported_files if exported_files else None
     except Exception as e:
         DependencyError(e)
@@ -5689,8 +5839,7 @@ def convert_ebook(args:dict)->tuple:
 def finalize_audiobook(session_id:str)->tuple:
     session = context.get_session(session_id)
     enabled = bool(session and session.get('prevent_sleep', True))
-    keep_display_awake = bool(session and session.get('keep_display_awake', False))
-    with prevent_sleep(enabled, keep_display_awake):
+    with prevent_sleep(enabled):
         return _finalize_audiobook(session_id)
 
 

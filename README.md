@@ -946,21 +946,127 @@ We accept any kind of hardware to test our development like:
 ## Special Thanks
 To all financial and code contributors, each contribution and suggestion helps to improve the quality of E2A.
 
+## SFW audiobook enhancements
+
+This development branch extends ebook2audiobook with additional
+audiobook production controls and macOS power management.
+
+### Audiobook export
+
+- M4B remains the default output format.
+- Chapter indexing, cover art and descriptive metadata embedding
+  can be enabled or disabled independently.
+- All three embedding options are enabled by default.
+- Custom JPEG or PNG cover artwork can be uploaded for a single book.
+- Original ebook artwork is used when no custom artwork is selected.
+- Custom artwork is stored as JPEG with its original pixel dimensions.
+- Cover upload controls are hidden when cover embedding is disabled.
+
+### Audiobook metadata
+
+Optional single-book metadata overrides include:
+
+- Title
+- Author
+- Narrator
+- Publication year
+- Publisher
+- Genre
+- Series
+- Series number
+- Copyright
+- Description
+
+Blank overrides fall back to available ebook metadata.
+Narrator is included only when explicitly supplied.
+The metadata controls are hidden when metadata embedding is disabled.
+
+Custom artwork and metadata overrides remain in the dashboard
+until changed or cleared. Review these settings before converting
+a different book. Directory conversions ignore single-book overrides.
+
+### Audiobook rebuilding
+
+Export preferences and custom artwork are saved with the existing
+per-book conversion data. Rebuilding an edited audiobook restores
+its saved export preferences rather than using unrelated dashboard
+settings. Dashboard preferences are restored afterward.
+
+Saved settings depend on the existing conversion-data retention
+mechanism. They are not a permanent independent backup.
+Older audiobooks without saved export preferences use default
+embedding settings and available original ebook metadata.
+
+### English pronunciation
+
+- Corrects the pronunciation of Mrs. to Misses.
+- Normalizes common two-digit and four-digit decade expressions,
+  including supported apostrophe variants.
+- Leaves the original source manuscript unchanged.
+
 ### macOS power management
 
 On macOS, ebook2audiobook automatically uses the built-in
-`caffeinate` utility to prevent idle system sleep during audio
+caffeinate utility to prevent idle system sleep during audio
 synthesis and final audiobook export.
 
-- **Prevent system sleep during conversion:** enabled by default.
-- **Keep display awake during conversion:** disabled by default;
-  requires system sleep prevention to be enabled.
-- Both GUI preferences are retained with the saved session.
+- Prevent system sleep during conversion is enabled by default.
+- The display remains free to sleep.
+- The GUI preference is retained with the saved session.
 - Headless conversions prevent idle system sleep by default.
-- Power assertions are released when conversion returns or raises
-  an exception. Caffeinate is also tied to the application process.
+- Power assertions are released after normal completion or exceptions.
+- Caffeinate is tied to the application process.
 
-This feature requires no additional dependencies and does not
-change power management on Windows or Linux. It does not prevent
-forced sleep, shutdown, or interruption caused by closing the
-application or browser session.
+No additional dependencies are required. This feature does not
+change power management on Windows or Linux and does not prevent
+forced sleep, shutdown or application interruption.
+
+### Validation
+
+Development testing was performed on an Apple Silicon M4 Mac mini.
+
+Completed testing includes:
+
+- English pronunciation through actual XTTS synthesis.
+- Japanese conversion regression testing.
+- M4B conversion using Chatterbox.
+- Independent chapter, artwork and metadata embedding.
+- Original ebook metadata and artwork fallback.
+- Custom artwork persistence and removal.
+- Metadata override persistence and clearing.
+- Audiobook editing and rebuilding with saved export preferences.
+- Dashboard restoration after rebuilding.
+- Simulated batch-mode rebuild success and failure.
+- FFmpeg audio decoding and chapter inspection.
+- Embedded artwork verification using Mutagen and Pillow.
+- macOS power assertion creation and cleanup.
+- VoiceOver testing of the new dashboard controls.
+
+### Known limitations
+
+- Single-file M4B is the primary validated export target.
+- Other formats and multipart rebuilding require further testing.
+- Compatibility with external audiobook players has not been
+  comprehensively verified.
+- The new interface labels have been developed in English.
+- Invalid publication years may be omitted from exported metadata.
+- Custom artwork may undergo JPEG recompression.
+- Closing the browser or application can still interrupt processing.
+- Decade normalization can be ambiguous in some English contexts.
+
+### Planned enhancements
+
+- Simultaneous chapter-indexed M4B and individual lossless FLAC exports.
+- Configurable chapter naming and numbering.
+- Standalone cover artwork export.
+- Automatic metadata field population and improved validation.
+- Improved custom artwork preview and management.
+- Local audiobook library improvements.
+- Persistent background processing and checkpoint recovery.
+- Retention of uploaded scripts for repeat conversions.
+- Accessible names for icon-only controls, including conversion,
+  download, editing, preview, save, cancel and rebuilding.
+- Additional cross-platform, format and audiobook-player testing.
+
+This branch is an independently developed enhancement of the
+upstream project, not an official upstream release.

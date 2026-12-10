@@ -6,13 +6,11 @@ from typing import Iterator
 
 
 @contextmanager
-def prevent_sleep(enabled:bool=True, keep_display_awake:bool=False)->Iterator[None]:
+def prevent_sleep(enabled:bool=True)->Iterator[None]:
     """Prevent macOS idle sleep for the duration of a conversion."""
     process = None
     if enabled and sys.platform == 'darwin':
         command = ['/usr/bin/caffeinate', '-i']
-        if keep_display_awake:
-            command.append('-d')
         command.extend(['-w', str(os.getpid())])
         try:
             process = subprocess.Popen(

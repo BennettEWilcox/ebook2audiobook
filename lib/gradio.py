@@ -241,9 +241,25 @@ def build_interface(args:dict)->gr.Blocks:
                                             with gr_row_output_split_hours:
                                                 gr_output_split_hours_markdown = gr.Markdown(elem_id='gr_output_split_hours_markdown',elem_classes=['gr-markdown-output-split-hours'], value=legends['gr_output_split_hours_markdown'])
                                                 gr_output_split_hours = gr.Dropdown(label='', elem_id='gr_output_split_hours', choices=options_output_split_hours, type='value', value=default_output_split_hours, interactive=True, scale=1)
+                                with gr.Group(elem_id='gr_group_export_metadata', elem_classes=['gr-group']):
+                                    gr_embed_chapters = gr.Checkbox(label=legends['gr_embed_chapters'], elem_id='gr_embed_chapters', value=True, interactive=True)
+                                    gr_embed_cover = gr.Checkbox(label=legends['gr_embed_cover'], elem_id='gr_embed_cover', value=True, interactive=True)
+                                    gr_embed_metadata = gr.Checkbox(label=legends['gr_embed_metadata'], elem_id='gr_embed_metadata', value=True, interactive=True)
+                                gr_custom_cover = gr.File(label=legends['gr_custom_cover'], elem_id='gr_custom_cover', file_types=['.jpg', '.jpeg', '.png'], file_count='single', type='filepath', interactive=True)
+                                with gr.Accordion(label=legends['gr_metadata_overrides'], open=False, elem_id='gr_metadata_overrides') as gr_metadata_overrides:
+                                    gr_meta_title = gr.Textbox(label=legends['gr_meta_title'], elem_id='gr_meta_title', value='', lines=1, interactive=True)
+                                    gr_meta_creator = gr.Textbox(label=legends['gr_meta_creator'], elem_id='gr_meta_creator', value='', lines=1, interactive=True)
+                                    gr_meta_contributor = gr.Textbox(label=legends['gr_meta_contributor'], elem_id='gr_meta_contributor', value='', lines=1, interactive=True)
+                                    gr_meta_date = gr.Textbox(label=legends['gr_meta_date'], elem_id='gr_meta_date', value='', lines=1, interactive=True)
+                                    gr_meta_publisher = gr.Textbox(label=legends['gr_meta_publisher'], elem_id='gr_meta_publisher', value='', lines=1, interactive=True)
+                                    gr_meta_subject = gr.Textbox(label=legends['gr_meta_subject'], elem_id='gr_meta_subject', value='', lines=1, interactive=True)
+                                    gr_meta_series = gr.Textbox(label=legends['gr_meta_series'], elem_id='gr_meta_series', value='', lines=1, interactive=True)
+                                    gr_meta_series_index = gr.Textbox(label=legends['gr_meta_series_index'], elem_id='gr_meta_series_index', value='', lines=1, interactive=True)
+                                    gr_meta_rights = gr.Textbox(label=legends['gr_meta_rights'], elem_id='gr_meta_rights', value='', lines=1, interactive=True)
+                                    gr_meta_description = gr.Textbox(label=legends['gr_meta_description'], elem_id='gr_meta_description', value='', lines=4, interactive=True)
+                                    gr_clear_metadata = gr.Button(value=legends['gr_clear_metadata'], elem_id='gr_clear_metadata')
                                 with gr.Group(elem_id='gr_group_power_management', elem_classes=['gr-group'], visible=sys.platform == 'darwin'):
                                     gr_prevent_sleep = gr.Checkbox(label=legends['gr_prevent_sleep'], elem_id='gr_prevent_sleep', value=True, interactive=True)
-                                    gr_keep_display_awake = gr.Checkbox(label=legends['gr_keep_display_awake'], elem_id='gr_keep_display_awake', value=False, interactive=True)
                                 with gr.Group(elem_id='gr_group_session', elem_classes=['gr-group']):
                                     gr_session_markdown = gr.Markdown(elem_id='gr_session_markdown', elem_classes=['gr-markdown'], value=legends['gr_session_markdown'])
                                     gr_session_switch_disable_state = gr.State(None)
@@ -1206,8 +1222,22 @@ def build_interface(args:dict)->gr.Blocks:
                             _update_gr_custom_model_list(session_id),
                             gr.update(value=session['output_format']),
                             gr.update(value=session['output_channel']),
+                            gr.update(value=session.get('custom_cover') if isinstance(session.get('custom_cover'), str) and os.path.isfile(session['custom_cover']) else None, visible=bool(session.get('embed_cover', True))),
+                            gr.update(value=(session.get('metadata_overrides') or {}).get('title', '')),
+                            gr.update(value=(session.get('metadata_overrides') or {}).get('creator', '')),
+                            gr.update(value=(session.get('metadata_overrides') or {}).get('contributor', '')),
+                            gr.update(value=(session.get('metadata_overrides') or {}).get('date', '')),
+                            gr.update(value=(session.get('metadata_overrides') or {}).get('publisher', '')),
+                            gr.update(value=(session.get('metadata_overrides') or {}).get('subject', '')),
+                            gr.update(value=(session.get('metadata_overrides') or {}).get('series', '')),
+                            gr.update(value=(session.get('metadata_overrides') or {}).get('series_index', '')),
+                            gr.update(value=(session.get('metadata_overrides') or {}).get('rights', '')),
+                            gr.update(value=(session.get('metadata_overrides') or {}).get('description', '')),
+                            gr.update(visible=bool(session.get('embed_metadata', True))),
+                            gr.update(value=bool(session.get('embed_chapters', True))),
+                            gr.update(value=bool(session.get('embed_cover', True))),
+                            gr.update(value=bool(session.get('embed_metadata', True))),
                             gr.update(value=bool(session.get('prevent_sleep', True))),
-                            gr.update(value=bool(session.get('keep_display_awake', False))),
                             gr.update(value=bool(session['output_split'])),
                             gr.update(value=session['output_split_hours']),
                             gr.update(visible=visible_row_split_hours),
@@ -1286,8 +1316,23 @@ def build_interface(args:dict)->gr.Blocks:
                             gr.update(value=legends['gr_output_markdown']),
                             gr.update(label=legends['gr_output_format_list']),
                             gr.update(label=legends['gr_output_channel_list'], choices=[(legends['gr_output_channel_mono'], 'mono'), (legends['gr_output_channel_stereo'], 'stereo')]),
+                            gr.update(label=legends['gr_custom_cover']),
+                            gr.update(label=legends['gr_meta_title']),
+                            gr.update(label=legends['gr_meta_creator']),
+                            gr.update(label=legends['gr_meta_contributor']),
+                            gr.update(label=legends['gr_meta_date']),
+                            gr.update(label=legends['gr_meta_publisher']),
+                            gr.update(label=legends['gr_meta_subject']),
+                            gr.update(label=legends['gr_meta_series']),
+                            gr.update(label=legends['gr_meta_series_index']),
+                            gr.update(label=legends['gr_meta_rights']),
+                            gr.update(label=legends['gr_meta_description']),
+                            gr.update(value=legends['gr_clear_metadata']),
+                            gr.update(label=legends['gr_metadata_overrides']),
+                            gr.update(label=legends['gr_embed_chapters']),
+                            gr.update(label=legends['gr_embed_cover']),
+                            gr.update(label=legends['gr_embed_metadata']),
                             gr.update(label=legends['gr_prevent_sleep']),
-                            gr.update(label=legends['gr_keep_display_awake']),
                             gr.update(label=legends['gr_output_split']),
                             gr.update(value=legends['gr_output_split_hours_markdown']),
                             gr.update(value=legends['gr_session_markdown']),
@@ -2532,7 +2577,17 @@ def build_interface(args:dict)->gr.Blocks:
                                     msg = legends['msg_rebuilding_audiobook'].format(name=Path(session['final_name']).name)
                                     print(msg)
                                     progress_bar(0.0, desc=msg)
-                                    exported_files = combine_audio_chapters(session_id)
+                                    export_settings = load_export_settings(session)
+                                    export_backup = {key: session.get(key) for key in export_settings}
+                                    export_backup['ebook_mode'] = session['ebook_mode']
+                                    try:
+                                        session['ebook_mode'] = ebook_modes['SINGLE']
+                                        for key, value in export_settings.items():
+                                            session[key] = value
+                                        exported_files = combine_audio_chapters(session_id)
+                                    finally:
+                                        for key, value in export_backup.items():
+                                            session[key] = value
                                 finally:
                                     session['output_format'], session['output_channel'], session['output_split'], session['interlude_enabled'] = output_backup
                                     _release_lock(session_id)
@@ -3230,6 +3285,53 @@ def build_interface(args:dict)->gr.Blocks:
                     error = f'_toggle_audiobook_files(): {e}!'
                     exception_alert(session_id, error)
                 return gr.update(), False
+
+            def _change_custom_cover(session_id:str, source:str|None)->gr.update:
+                from lib.core import save_custom_cover
+                session = context.get_session(session_id)
+                if not session or not session.get('id', False):
+                    return gr.update(value=None)
+                previous = session.get('custom_cover')
+                if not isinstance(previous, str) or not os.path.isfile(previous):
+                    previous = None
+                if session['status'] not in [status_tags['READY'], status_tags['END']]:
+                    return gr.update(value=previous)
+                try:
+                    if source is None:
+                        session['custom_cover'] = None
+                        return gr.update(value=None)
+                    if session.get('ebook_mode') == ebook_modes['DIRECTORY']:
+                        gr.Warning(legends['gr_custom_cover_batch_warning'])
+                        return gr.update(value=previous)
+                    _take_lock(session_id)
+                    try:
+                        destination = save_custom_cover(session, source)
+                        session['custom_cover'] = destination
+                    finally:
+                        _release_lock(session_id)
+                    return gr.update(value=destination)
+                except Exception as e:
+                    gr.Warning(f"{legends['gr_custom_cover_error']}: {e}")
+                    return gr.update(value=previous)
+
+            def _change_metadata_override(session_id:str, key:str, value:str)->None:
+                session = context.get_session(session_id)
+                if session and session.get('id', False):
+                    if session['status'] in [status_tags['READY'], status_tags['END']]:
+                        overrides = dict(session.get('metadata_overrides') or {})
+                        if value and value.strip():
+                            overrides[key] = value
+                        else:
+                            overrides.pop(key, None)
+                        session['metadata_overrides'] = overrides
+
+            def _clear_metadata_overrides(session_id:str)->tuple:
+                session = context.get_session(session_id)
+                if session and session.get('id', False):
+                    if session['status'] in [status_tags['READY'], status_tags['END']]:
+                        session['metadata_overrides'] = {}
+                        return tuple(gr.update(value='') for _ in range(10))
+                return tuple(gr.update() for _ in range(10))
 
             def _change_param(key:str, session_id:str, val:Any, val2:Any=None)->None:
                 try:
@@ -4048,7 +4150,7 @@ def build_interface(args:dict)->gr.Blocks:
                 gr_translate_enabled, gr_translate
             ]
             outputs_disable_components = [
-                gr_prevent_sleep, gr_keep_display_awake,
+                gr_custom_cover, gr_meta_title, gr_meta_creator, gr_meta_contributor, gr_meta_date, gr_meta_publisher, gr_meta_subject, gr_meta_series, gr_meta_series_index, gr_meta_rights, gr_meta_description, gr_clear_metadata, gr_embed_chapters, gr_embed_cover, gr_embed_metadata, gr_prevent_sleep,
                 gr_ebook_textarea, gr_ebook_mode, gr_blocks_preview, gr_interlude_enabled, gr_language, gr_voice_file, gr_voice_list,
                 gr_device, gr_tts_engine_list, gr_custom_model_file,
                 gr_custom_model_list, gr_output_format_list, gr_output_channel_list, gr_output_split, gr_output_split_hours,
@@ -4059,7 +4161,7 @@ def build_interface(args:dict)->gr.Blocks:
                 gr_audiobook_list, gr_audiobook_del_btn, gr_audiobook_player
             ]
             outputs_enable_components = [
-                gr_prevent_sleep, gr_keep_display_awake,
+                gr_custom_cover, gr_meta_title, gr_meta_creator, gr_meta_contributor, gr_meta_date, gr_meta_publisher, gr_meta_subject, gr_meta_series, gr_meta_series_index, gr_meta_rights, gr_meta_description, gr_clear_metadata, gr_embed_chapters, gr_embed_cover, gr_embed_metadata, gr_prevent_sleep,
                 gr_ebook_textarea, gr_ebook_mode, gr_blocks_preview, gr_language, gr_voice_file, gr_voice_list,
                 gr_device, gr_tts_engine_list, gr_custom_model_file,
                 gr_custom_model_list, gr_output_format_list, gr_output_channel_list, gr_output_split, gr_output_split_hours,
@@ -4080,7 +4182,7 @@ def build_interface(args:dict)->gr.Blocks:
                 gr_tab_xtts_params, gr_tab_bark_params, gr_tab_zonos_params, gr_tab_gptsovits_params, gr_tab_orpheus_params, gr_tab_sparktts_params, gr_tab_chattts_params, gr_tab_csm_params, gr_ebook_src, gr_ebook_textarea, gr_ebook_mode, gr_blocks_preview, gr_interlude_enabled, gr_device, gr_language,
                 gr_translate_enabled, gr_translate, gr_voice_list, gr_tts_engine_list, gr_tts_rating,
                 gr_custom_model_list, gr_output_format_list, gr_output_channel_list,
-                gr_prevent_sleep, gr_keep_display_awake,
+                gr_custom_cover, gr_meta_title, gr_meta_creator, gr_meta_contributor, gr_meta_date, gr_meta_publisher, gr_meta_subject, gr_meta_series, gr_meta_series_index, gr_meta_rights, gr_meta_description, gr_metadata_overrides, gr_embed_chapters, gr_embed_cover, gr_embed_metadata, gr_prevent_sleep,
                 gr_output_split, gr_output_split_hours, gr_row_output_split_hours, gr_audiobook_list, gr_group_custom_model, gr_convert_btn,
                 gr_voice_player_hidden, gr_voice_play, gr_voice_del_btn, gr_row_voice_player, gr_custom_model_file, gr_custom_model_del_btn,
                 gr_abs_url, gr_abs_api_token, gr_abs_library, gr_abs_upload_btn, gr_abs_audiobook,
@@ -4091,7 +4193,7 @@ def build_interface(args:dict)->gr.Blocks:
                 gr_ebook_mode, gr_blocks_preview, gr_interlude_enabled, gr_language_markdown, gr_translate_enabled, gr_voice_markdown,
                 gr_voice_file, gr_voice_list, gr_device_markdown, gr_tts_rating, gr_models_markdown,
                 gr_custom_model_file, gr_output_markdown, gr_output_format_list, gr_output_channel_list,
-                gr_prevent_sleep, gr_keep_display_awake, gr_output_split,
+                gr_custom_cover, gr_meta_title, gr_meta_creator, gr_meta_contributor, gr_meta_date, gr_meta_publisher, gr_meta_subject, gr_meta_series, gr_meta_series_index, gr_meta_rights, gr_meta_description, gr_clear_metadata, gr_metadata_overrides, gr_embed_chapters, gr_embed_cover, gr_embed_metadata, gr_prevent_sleep, gr_output_split,
                 gr_output_split_hours_markdown, gr_session_markdown, gr_progress_markdown, gr_audiobook_markdown, gr_audiobook_sentence,
                 gr_xtts_temperature, gr_xtts_length_penalty, gr_xtts_num_beams, gr_xtts_repetition_penalty, gr_xtts_top_k,
                 gr_xtts_top_p, gr_xtts_speed, gr_xtts_enable_text_splitting, gr_markdown_tab_bark_params, gr_bark_text_temp,
@@ -4252,7 +4354,7 @@ def build_interface(args:dict)->gr.Blocks:
                 gr_audiobook_player
             ]
             outputs_audiobook_edit_lock = [
-                gr_prevent_sleep, gr_keep_display_awake,
+                gr_custom_cover, gr_meta_title, gr_meta_creator, gr_meta_contributor, gr_meta_date, gr_meta_publisher, gr_meta_subject, gr_meta_series, gr_meta_series_index, gr_meta_rights, gr_meta_description, gr_clear_metadata, gr_embed_chapters, gr_embed_cover, gr_embed_metadata, gr_prevent_sleep,
                 gr_ebook_src, gr_ebook_textarea, gr_ebook_mode, gr_blocks_preview, gr_interlude_enabled, gr_language, gr_translate_enabled, gr_translate,
                 gr_voice_file, gr_voice_play, gr_voice_list, gr_voice_del_btn, gr_device, gr_tts_engine_list,
                 gr_custom_model_file, gr_custom_model_list, gr_custom_model_del_btn,
@@ -4456,14 +4558,97 @@ def build_interface(args:dict)->gr.Blocks:
                 inputs=[gr_session, gr_output_channel_list],
                 outputs=None
             )
+            gr_custom_cover.upload(
+                fn=_change_custom_cover,
+                inputs=[gr_session, gr_custom_cover],
+                outputs=[gr_custom_cover]
+            )
+            gr_custom_cover.clear(
+                fn=_change_custom_cover,
+                inputs=[gr_session, gr_custom_cover],
+                outputs=[gr_custom_cover]
+            )
+            gr_meta_title.input(
+                fn=lambda session_id, val: _change_metadata_override(session_id, 'title', val),
+                inputs=[gr_session, gr_meta_title],
+                outputs=None
+            )
+            gr_meta_creator.input(
+                fn=lambda session_id, val: _change_metadata_override(session_id, 'creator', val),
+                inputs=[gr_session, gr_meta_creator],
+                outputs=None
+            )
+            gr_meta_contributor.input(
+                fn=lambda session_id, val: _change_metadata_override(session_id, 'contributor', val),
+                inputs=[gr_session, gr_meta_contributor],
+                outputs=None
+            )
+            gr_meta_date.input(
+                fn=lambda session_id, val: _change_metadata_override(session_id, 'date', val),
+                inputs=[gr_session, gr_meta_date],
+                outputs=None
+            )
+            gr_meta_publisher.input(
+                fn=lambda session_id, val: _change_metadata_override(session_id, 'publisher', val),
+                inputs=[gr_session, gr_meta_publisher],
+                outputs=None
+            )
+            gr_meta_subject.input(
+                fn=lambda session_id, val: _change_metadata_override(session_id, 'subject', val),
+                inputs=[gr_session, gr_meta_subject],
+                outputs=None
+            )
+            gr_meta_series.input(
+                fn=lambda session_id, val: _change_metadata_override(session_id, 'series', val),
+                inputs=[gr_session, gr_meta_series],
+                outputs=None
+            )
+            gr_meta_series_index.input(
+                fn=lambda session_id, val: _change_metadata_override(session_id, 'series_index', val),
+                inputs=[gr_session, gr_meta_series_index],
+                outputs=None
+            )
+            gr_meta_rights.input(
+                fn=lambda session_id, val: _change_metadata_override(session_id, 'rights', val),
+                inputs=[gr_session, gr_meta_rights],
+                outputs=None
+            )
+            gr_meta_description.input(
+                fn=lambda session_id, val: _change_metadata_override(session_id, 'description', val),
+                inputs=[gr_session, gr_meta_description],
+                outputs=None
+            )
+            gr_clear_metadata.click(
+                fn=_clear_metadata_overrides,
+                inputs=[gr_session],
+                outputs=[gr_meta_title, gr_meta_creator, gr_meta_contributor, gr_meta_date, gr_meta_publisher, gr_meta_subject, gr_meta_series, gr_meta_series_index, gr_meta_rights, gr_meta_description]
+            )
+            gr_embed_chapters.input(
+                fn=lambda session_id, val: _change_param('embed_chapters', session_id, bool(val)),
+                inputs=[gr_session, gr_embed_chapters],
+                outputs=None
+            )
+            def _change_embed_cover(session_id:str, enabled:bool):
+                _change_param('embed_cover', session_id, bool(enabled))
+                return gr.update(visible=bool(enabled))
+
+            gr_embed_cover.input(
+                fn=_change_embed_cover,
+                inputs=[gr_session, gr_embed_cover],
+                outputs=[gr_custom_cover]
+            )
+            def _change_embed_metadata(session_id:str, enabled:bool):
+                _change_param('embed_metadata', session_id, bool(enabled))
+                return gr.update(visible=bool(enabled))
+
+            gr_embed_metadata.input(
+                fn=_change_embed_metadata,
+                inputs=[gr_session, gr_embed_metadata],
+                outputs=[gr_metadata_overrides]
+            )
             gr_prevent_sleep.input(
                 fn=lambda session_id, val: _change_param('prevent_sleep', session_id, bool(val)),
                 inputs=[gr_session, gr_prevent_sleep],
-                outputs=None
-            )
-            gr_keep_display_awake.input(
-                fn=lambda session_id, val: _change_param('keep_display_awake', session_id, bool(val)),
-                inputs=[gr_session, gr_keep_display_awake],
                 outputs=None
             )
             gr_output_split.select(
